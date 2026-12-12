@@ -2,8 +2,8 @@ name: Build ArmTwin Studio
 
 on:
   push:
-    paths:
-      - "ArmTwin_Studio_source.zip"
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -20,21 +20,30 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validate source archive
+      - name: Restore source ZIP when uploaded as Base64
         shell: pwsh
         run: |
-          if (!(Test-Path 'ArmTwin_Studio_source.zip')) { throw 'Upload ArmTwin_Studio_source.zip to the repository root first.' }
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+          if (!(Test-Path 'ArmTwin_Studio_source.zip') -and (Test-Path 'build-source/READY')) {
+            $parts = Get-ChildItem 'build-source' -Filter '*.b64' | Sort-Object Name
+            if ($parts.Count -lt 1) { throw 'Base64 source parts are missing.' }
+            $encoded = (($parts | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName) }) -join '') -replace '\s', ''
+            $bytes = [System.Convert]::FromBase64String($encoded)
+            [System.IO.File]::WriteAllBytes('ArmTwin_Studio_source.zip', $bytes)
+          }
+          if (!(Test-Path 'ArmTwin_Studio_source.zip')) {
+            throw 'Source archive missing. Commit ArmTwin_Studio_source.zip or ArmTwin_Studio_source.zip.b64 to the repository root.'
+          }
 
       - name: Extract source bundle
         shell: pwsh
         run: |
           python -c "import zipfile; z=zipfile.ZipFile('ArmTwin_Studio_source.zip'); z.extractall('source'); print('ZIP OK')"
           if (!(Test-Path 'source/ArmTwin_Studio/pc/robot_arm_studio.py')) { throw 'Source archive structure is invalid.' }
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
       - name: Run core tests
         shell: pwsh
