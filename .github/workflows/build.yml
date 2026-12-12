@@ -1,0 +1,113 @@
+name: Build ArmTwin Studio
+
+on:
+  push:
+    paths:
+      - "ArmTwin_Studio_source.zip"
+      - ".github/workflows/build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: armtwin-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # The source archive is added once to the repository root. Before that, this job stays skipped.
+    if: ${{ hashFiles('ArmTwin_Studio_source.zip') != '' }}
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Extract source bundle
+        shell: pwsh
+        run: |
+          python -c "import zipfile; z=zipfile.ZipFile('ArmTwin_Studio_source.zip'); z.extractall('source'); print('ZIP OK')"
+          if (!(Test-Path 'source/ArmTwin_Studio/pc/robot_arm_studio.py')) { throw 'Source archive structure is invalid.' }
+
+      - name: Run core tests
+        shell: pwsh
+        run: python -m unittest discover -s source/ArmTwin_Studio/tests -v
+
+      - name: Build Windows EXE
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pyinstaller
+          New-Item -ItemType Directory -Force -Path output/pc | Out-Null
+          python -m PyInstaller --noconfirm --clean --onefile --windowed `
+            --name ArmTwinStudio `
+            --paths source/ArmTwin_Studio/pc `
+            --distpath output/pc `
+            --workpath build/pyinstaller `
+            --specpath build/pyinstaller `
+            source/ArmTwin_Studio/pc/robot_arm_studio.py
+          Copy-Item source/ArmTwin_Studio/pc/config.json output/pc/config.json
+
+      - name: Install Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Install ESP32-S3 toolchain and libraries
+        shell: pwsh
+        run: |
+          arduino-cli config init --overwrite
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.3.13
+          arduino-cli lib update-index
+          arduino-cli lib install "Adafruit PWM Servo Driver Library"
+          arduino-cli lib install "ArduinoJson@6.21.5"
+
+      - name: Compile ESP32-S3-N16R8 firmware
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path output/firmware | Out-Null
+          arduino-cli compile `
+            --fqbn "esp32:esp32:esp32s3:USBMode=hwcdc,CDCOnBoot=cdc,FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB" `
+            --output-dir output/firmware `
+            source/ArmTwin_Studio/esp32/ArmTwinController
+          @"
+          Target: ESP32-S3-N16R8
+          Flash: 16 MB
+          PSRAM: 8 MB OPI
+          Arduino-ESP32 core: 3.3.13
+          W5500: MISO=GPIO2 MOSI=GPIO1 CS=GPIO7 SCLK=GPIO6
+          PCA9685: SDA=GPIO8 SCL=GPIO9
+          Servo channels: CH0 base, CH1 shoulder, CH2 elbow, CH3 wrist, CH4 gripper
+          "@ | Set-Content output/firmware/BUILD_INFO.txt -Encoding utf8
+
+      - name: Collect docs and source
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path output/docs | Out-Null
+          Copy-Item source/ArmTwin_Studio/docs/* output/docs/ -Recurse
+          Copy-Item source/ArmTwin_Studio/README.md output/README_工程说明.md
+          Copy-Item source/ArmTwin_Studio/TEST_REPORT.md output/TEST_REPORT.md
+          Copy-Item ArmTwin_Studio_source.zip output/ArmTwin_Studio_source.zip
+
+      - name: Upload cloud build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ArmTwin-Studio-Windows-ESP32S3-N16R8
+          path: output/**
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Attach outputs to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            output/pc/ArmTwinStudio.exe
+            output/pc/config.json
+            output/firmware/*.bin
+            output/firmware/BUILD_INFO.txt
+            output/ArmTwin_Studio_source.zip
