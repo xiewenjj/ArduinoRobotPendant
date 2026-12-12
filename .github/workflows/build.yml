@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - main
-    paths:
-      - "ArmTwin_Studio_source.zip"
-      - "build-source/READY"
   workflow_dispatch:
 
 permissions:
