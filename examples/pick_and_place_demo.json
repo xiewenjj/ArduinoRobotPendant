@@ -1,0 +1,53 @@
+{
+  "format": "ArmTwinProgram",
+  "version": 1,
+  "steps": [
+    {
+      "type": "MOVEJ",
+      "name": "取料位",
+      "joints": [90, 105, 75, 90, 130],
+      "speed": 45,
+      "note": "示例角度，需按实际机械结构校准"
+    },
+    {
+      "type": "GRIP",
+      "name": "夹爪闭合",
+      "angle": 35,
+      "speed": 60,
+      "note": "PCA9685 CH4"
+    },
+    {
+      "type": "WAIT_PLC",
+      "name": "等待 PLC 放行",
+      "host": "192.168.1.10",
+      "port": 502,
+      "unit_id": 1,
+      "data_type": "coil",
+      "address": 0,
+      "operator": "==",
+      "value": 1,
+      "timeout": 0,
+      "note": "PLC 线圈 0 置位后继续"
+    },
+    {
+      "type": "MOVEJ",
+      "name": "放料位",
+      "joints": [90, 75, 110, 80, 35],
+      "speed": 45,
+      "note": "示例角度，需按实际机械结构校准"
+    },
+    {
+      "type": "GRIP",
+      "name": "夹爪打开",
+      "angle": 130,
+      "speed": 60,
+      "note": "PCA9685 CH4"
+    },
+    {
+      "type": "DELAY",
+      "name": "等待工件稳定",
+      "seconds": 0.5,
+      "note": "示例延时"
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "port": 5000,
+  "home": [
+    90,
+    90,
+    90,
+    90,
+    45
+  ],
+  "limits": [
+    [
+      0,
+      180
+    ],
+    [
+      0,
+      180
+    ],
+    [
+      0,
+      180
+    ],
+    [
+      0,
+      180
+    ],
+    [
+      0,
+      180
+    ]
+  ],
+  "geometry": {
+    "base_height": 75,
+    "upper_arm": 145,
+    "forearm": 125,
+    "wrist_link": 75,
+    "gripper_length": 45
+  },
+  "grip_open": 130,
+  "grip_close": 35,
+  "network": {
+    "wifi": {
+      "ssid": "ArmTwin-ESP32",
+      "password": "ArmTwin123",
+      "ip": "192.168.4.1",
+      "gateway": "192.168.4.1",
+      "subnet": "255.255.255.0"
+    },
+    "ethernet": {
+      "dhcp": false,
+      "ip": "192.168.1.177",
+      "gateway": "192.168.1.1",
+      "subnet": "255.255.255.0",
+      "dns": "192.168.1.1"
+    }
+  }
+}

@@ -1,0 +1,5 @@
+__pycache__/
+*.py[cod]
+pc/build/
+pc/dist/
+pc/*.spec

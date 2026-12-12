@@ -1,0 +1,2 @@
+# Runtime uses Python standard library only (Tkinter is included with most Windows Python installers).
+# Optional Windows EXE packaging: install PyInstaller via build_exe.bat.
