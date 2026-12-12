@@ -6,7 +6,7 @@ on:
       - main
     paths:
       - "ArmTwin_Studio_source.zip"
-      - "ArmTwin_Studio_source.zip.b64"
+      - "build-source/READY"
   workflow_dispatch:
 
 permissions:
@@ -26,8 +26,10 @@ jobs:
       - name: Restore source ZIP when uploaded as Base64
         shell: pwsh
         run: |
-          if (!(Test-Path 'ArmTwin_Studio_source.zip') -and (Test-Path 'ArmTwin_Studio_source.zip.b64')) {
-            $encoded = [System.IO.File]::ReadAllText('ArmTwin_Studio_source.zip.b64') -replace '\s', ''
+          if (!(Test-Path 'ArmTwin_Studio_source.zip') -and (Test-Path 'build-source/READY')) {
+            $parts = Get-ChildItem 'build-source' -Filter '*.b64' | Sort-Object Name
+            if ($parts.Count -lt 1) { throw 'Base64 source parts are missing.' }
+            $encoded = (($parts | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName) }) -join '') -replace '\s', ''
             $bytes = [System.Convert]::FromBase64String($encoded)
             [System.IO.File]::WriteAllBytes('ArmTwin_Studio_source.zip', $bytes)
           }
