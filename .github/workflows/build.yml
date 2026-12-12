@@ -4,7 +4,6 @@ on:
   push:
     paths:
       - "ArmTwin_Studio_source.zip"
-      - ".github/workflows/build.yml"
   workflow_dispatch:
 
 permissions:
@@ -16,12 +15,15 @@ concurrency:
 
 jobs:
   build:
-    # The source archive is added once to the repository root. Before that, this job stays skipped.
-    if: ${{ hashFiles('ArmTwin_Studio_source.zip') != '' }}
     runs-on: windows-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Validate source archive
+        shell: pwsh
+        run: |
+          if (!(Test-Path 'ArmTwin_Studio_source.zip')) { throw 'Upload ArmTwin_Studio_source.zip to the repository root first.' }
 
       - name: Set up Python
         uses: actions/setup-python@v5
